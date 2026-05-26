@@ -121,6 +121,25 @@ final class SuggestionModelValueTests: XCTestCase {
         XCTAssertEqual(SuggestionDebugState.failed("Runtime failed").detail, "Runtime failed")
         XCTAssertEqual(SuggestionDebugState.ready(text: "hello", latency: 0.2).shortLabel, "Ready")
     }
+
+    func test_grammarCorrectionBuildsAppendOnlySuggestion() {
+        let correction = GrammarCorrection.makeSafeCorrection(
+            original: "Hello",
+            corrected: "Hello."
+        )
+
+        XCTAssertEqual(correction?.ghostSuggestion, ".")
+        XCTAssertEqual(correction?.corrected, "Hello.")
+    }
+
+    func test_grammarCorrectionRejectsReplacementSuggestion() {
+        let correction = GrammarCorrection.makeSafeCorrection(
+            original: "I has",
+            corrected: "I have"
+        )
+
+        XCTAssertNil(correction)
+    }
 }
 
 final class RuntimeAndInputModelValueTests: XCTestCase {

@@ -129,6 +129,7 @@ final class CotabbyAppEnvironment {
 
         let interactionState = SuggestionInteractionState()
         let workController = SuggestionWorkController()
+        let grammarService = GrammarService()
         let suggestionCoordinator = SuggestionCoordinator(
             permissionManager: permissionManager,
             focusModel: focusModel,
@@ -137,6 +138,7 @@ final class CotabbyAppEnvironment {
             suggestionInserter: suggestionInserter,
             suggestionEngine: suggestionEngine,
             suggestionSettings: suggestionSettings,
+            grammarService: grammarService,
             clipboardContextProvider: clipboardContextProvider,
             clipboardRelevanceFilter: clipboardRelevanceFilter,
             visualContextCoordinator: visualContextCoordinator,
@@ -163,7 +165,7 @@ final class CotabbyAppEnvironment {
         self.focusDebugOverlayController = FocusDebugOverlayController.isEnabled
             ? FocusDebugOverlayController()
             : nil
-        self.grammarService = GrammarService()
+        self.grammarService = grammarService
 
         // Update the AX polling timer whenever the user changes the poll interval setting.
         suggestionSettings.$focusPollIntervalMilliseconds

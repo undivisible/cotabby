@@ -99,6 +99,7 @@ enum CotabbyTestFixtures {
         languageInstruction: String? = nil,
         clipboardContext: String? = nil,
         visualContextSummary: String? = nil,
+        isGrammarCheckingEnabled: Bool = false,
         isMultiLineEnabled: Bool = false
     ) -> SuggestionRequest {
         let resolvedPrecedingText = precedingText ?? prefixText
@@ -127,6 +128,7 @@ enum CotabbyTestFixtures {
             languageInstruction: languageInstruction,
             clipboardContext: clipboardContext,
             visualContextSummary: visualContextSummary,
+            isGrammarCheckingEnabled: isGrammarCheckingEnabled,
             isMultiLineEnabled: isMultiLineEnabled
         )
     }
@@ -218,6 +220,7 @@ enum CotabbyTestFixtures {
         responseLanguage: SuggestionLanguage = .default,
         debounceMilliseconds: Int = 50,
         focusPollIntervalMilliseconds: Int = 50,
+        isGrammarCheckingEnabled: Bool = false,
         isMultiLineEnabled: Bool = false
     ) -> SuggestionSettingsSnapshot {
         SuggestionSettingsSnapshot(
@@ -231,6 +234,7 @@ enum CotabbyTestFixtures {
             responseLanguage: responseLanguage,
             debounceMilliseconds: debounceMilliseconds,
             focusPollIntervalMilliseconds: focusPollIntervalMilliseconds,
+            isGrammarCheckingEnabled: isGrammarCheckingEnabled,
             isMultiLineEnabled: isMultiLineEnabled
         )
     }

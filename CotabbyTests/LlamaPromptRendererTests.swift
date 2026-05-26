@@ -234,6 +234,7 @@ final class LlamaPromptRendererTests: XCTestCase {
             languageInstruction: nil,
             clipboardContext: nil,
             visualContextSummary: nil,
+            isGrammarCheckingEnabled: false,
             isMultiLineEnabled: false
         )
     }

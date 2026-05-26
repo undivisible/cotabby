@@ -50,6 +50,10 @@ protocol SuggestionSettingsProviding: AnyObject {
     var snapshotPublisher: AnyPublisher<SuggestionSettingsSnapshot, Never> { get }
 }
 
+protocol GrammarChecking: AnyObject {
+    func check(_ text: String) async -> GrammarCorrection?
+}
+
 @MainActor
 protocol ClipboardContextProviding: AnyObject {
     func currentContext() -> String?

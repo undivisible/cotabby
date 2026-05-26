@@ -63,6 +63,10 @@ extension SuggestionCoordinator {
             latestStageMessage = "Updated autocomplete engine to \(snapshot.selectedEngine.displayLabel)."
         } else if previousSnapshot.selectedWordCountPreset != snapshot.selectedWordCountPreset {
             latestStageMessage = "Updated suggestion length to \(snapshot.selectedWordCountPreset.displayLabel)."
+        } else if previousSnapshot.isGrammarCheckingEnabled != snapshot.isGrammarCheckingEnabled {
+            latestStageMessage = snapshot.isGrammarCheckingEnabled
+                ? "Enabled grammar checking."
+                : "Disabled grammar checking."
         } else {
             latestStageMessage = "Updated autocomplete settings."
         }

@@ -41,6 +41,7 @@ final class SuggestionCoordinator: ObservableObject {
     let suggestionInserter: any SuggestionInserting
     let suggestionEngine: any SuggestionGenerating
     let suggestionSettings: any SuggestionSettingsProviding
+    let grammarService: any GrammarChecking
     let clipboardContextProvider: any ClipboardContextProviding
     let clipboardRelevanceFilter: any ClipboardRelevanceFiltering
     let visualContextCoordinator: any VisualContextCoordinating
@@ -70,6 +71,7 @@ final class SuggestionCoordinator: ObservableObject {
         suggestionInserter: any SuggestionInserting,
         suggestionEngine: any SuggestionGenerating,
         suggestionSettings: any SuggestionSettingsProviding,
+        grammarService: any GrammarChecking,
         clipboardContextProvider: any ClipboardContextProviding,
         clipboardRelevanceFilter: any ClipboardRelevanceFiltering,
         visualContextCoordinator: any VisualContextCoordinating,
@@ -88,6 +90,7 @@ final class SuggestionCoordinator: ObservableObject {
         self.suggestionInserter = suggestionInserter
         self.suggestionEngine = suggestionEngine
         self.suggestionSettings = suggestionSettings
+        self.grammarService = grammarService
         self.clipboardContextProvider = clipboardContextProvider
         self.clipboardRelevanceFilter = clipboardRelevanceFilter
         self.visualContextCoordinator = visualContextCoordinator

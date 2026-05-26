@@ -63,5 +63,6 @@ struct SuggestionSettingsSnapshot: Equatable, Sendable {
     let responseLanguage: SuggestionLanguage
     let debounceMilliseconds: Int
     let focusPollIntervalMilliseconds: Int
+    let isGrammarCheckingEnabled: Bool
     let isMultiLineEnabled: Bool
 }

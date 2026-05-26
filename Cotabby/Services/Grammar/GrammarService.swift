@@ -3,10 +3,32 @@ import Foundation
 struct GrammarCorrection: Equatable, Sendable {
     let original: String; let corrected: String
     let ghostSuggestion: String; let description: String; let confidence: Float
+
+    static func makeSafeCorrection(original: String, corrected: String) -> GrammarCorrection? {
+        let normalizedCorrected = corrected.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedCorrected.isEmpty,
+              normalizedCorrected != original,
+              normalizedCorrected.hasPrefix(original)
+        else {
+            return nil
+        }
+
+        let tail = String(normalizedCorrected.dropFirst(original.count))
+        guard !tail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return nil
+        }
+
+        return GrammarCorrection(
+            original: original,
+            corrected: normalizedCorrected,
+            ghostSuggestion: tail,
+            description: "AI grammar correction",
+            confidence: 0.88
+        )
+    }
 }
 
-@MainActor
-final class GrammarService {
+final class GrammarService: GrammarChecking {
     private static let prompt = """
     You are a grammar checker. If the text has grammar, spelling, or punctuation errors,
     output ONLY the corrected text. If correct, output the exact same text. No explanations.
@@ -15,13 +37,13 @@ final class GrammarService {
     private static func findModel() -> String? {
         let cache = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cache/cotabby/models")
         for name in ["gemma-4-e2b-it-4bit", "Qwen3.5-0.8B-OptiQ-4bit", "zeta-2-4bit"] {
-            let p = cache.appendingPathComponent(name)
-            if FileManager.default.fileExists(atPath: p.appendingPathComponent("config.json").path) { return p.path }
+            let path = cache.appendingPathComponent(name)
+            if FileManager.default.fileExists(atPath: path.appendingPathComponent("config.json").path) { return path.path }
         }
         guard let items = try? FileManager.default.contentsOfDirectory(atPath: cache.path) else { return nil }
         for item in items {
-            let p = cache.appendingPathComponent(item)
-            if FileManager.default.fileExists(atPath: p.appendingPathComponent("config.json").path) { return p.path }
+            let path = cache.appendingPathComponent(item)
+            if FileManager.default.fileExists(atPath: path.appendingPathComponent("config.json").path) { return path.path }
         }
         return nil
     }
@@ -51,8 +73,7 @@ final class GrammarService {
             if output.hasPrefix(fullPrompt) { output = String(output.dropFirst(fullPrompt.count)) }
             let corrected = output.trimmingCharacters(in: .whitespacesAndNewlines)
 
-            guard !corrected.isEmpty, corrected != text else { return nil }
-            return GrammarCorrection(original: text, corrected: corrected, ghostSuggestion: " → \(corrected)", description: "AI grammar correction", confidence: 0.88)
+            return GrammarCorrection.makeSafeCorrection(original: text, corrected: corrected)
         } catch {
             return nil
         }

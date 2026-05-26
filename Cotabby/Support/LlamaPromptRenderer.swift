@@ -21,7 +21,8 @@ enum LlamaPromptRenderer {
         customRules: [String] = [],
         languageInstruction: String? = nil,
         clipboardContext: String? = nil,
-        visualContextSummary: String? = nil
+        visualContextSummary: String? = nil,
+        isGrammarCheckingEnabled: Bool = false
     ) -> String {
         var sections = [
             "Task:",
@@ -53,6 +54,13 @@ enum LlamaPromptRenderer {
             sections.append("Your style preferences:")
             sections.append(contentsOf: trimmedRules.map { "- \($0)" })
             sections.append("Apply these only when they fit the continuation naturally; never break the rules above.")
+        }
+        if isGrammarCheckingEnabled {
+            sections.append("")
+            sections.append("Grammar checking:")
+            sections.append(
+                "- Keep grammar, spelling, and punctuation correct in the continuation without rewriting text before the caret."
+            )
         }
 
         sections.append("")

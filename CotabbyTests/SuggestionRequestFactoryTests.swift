@@ -144,6 +144,20 @@ final class SuggestionRequestFactoryTests: XCTestCase {
         XCTAssertTrue(result.promptPreview.contains("Calendar window says project review at 3 PM."))
     }
 
+    func test_buildRequest_carriesGrammarCheckingIntoPromptPolicy() {
+        let context = CotabbyTestFixtures.focusedInputContext(precedingText: "I has")
+
+        let result = SuggestionRequestFactory.buildRequest(
+            context: context,
+            settings: CotabbyTestFixtures.settingsSnapshot(isGrammarCheckingEnabled: true),
+            configuration: .standard
+        )
+
+        XCTAssertTrue(result.request.isGrammarCheckingEnabled)
+        XCTAssertTrue(result.promptPreview.contains("grammar"))
+        XCTAssertTrue(result.promptPreview.contains("spelling"))
+    }
+
     func test_buildRequest_sanitizesVisualContextBeforePromptInjection() {
         let context = CotabbyTestFixtures.focusedInputContext(precedingText: "Hello")
 

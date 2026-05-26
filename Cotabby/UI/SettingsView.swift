@@ -150,6 +150,8 @@ struct SettingsView: View {
 
             Toggle("Include Clipboard Context", isOn: clipboardContextEnabledBinding)
 
+            Toggle("Check Grammar and Spelling", isOn: grammarCheckingEnabledBinding)
+
             // Open at Login is hidden until the quarantine/SMAppService issue is resolved.
             // The toggle reports .notFound for quarantined apps and apps outside /Applications,
             // making it appear broken for most users. See LaunchAtLoginService for details.
@@ -619,6 +621,13 @@ struct SettingsView: View {
         Binding(
             get: { suggestionSettings.isClipboardContextEnabled },
             set: { suggestionSettings.setClipboardContextEnabled($0) }
+        )
+    }
+
+    private var grammarCheckingEnabledBinding: Binding<Bool> {
+        Binding(
+            get: { suggestionSettings.isGrammarCheckingEnabled },
+            set: { suggestionSettings.setGrammarCheckingEnabled($0) }
         )
     }
 

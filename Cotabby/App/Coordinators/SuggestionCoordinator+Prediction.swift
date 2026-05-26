@@ -113,7 +113,7 @@ extension SuggestionCoordinator {
             }
 
             do {
-                let result = try await suggestionEngine.generateSuggestion(for: request)
+                let result = try await self.generateSuggestionResult(for: request)
                 guard !Task.isCancelled, self.workController.isCurrent(workID) else {
                     return
                 }
@@ -129,6 +129,21 @@ extension SuggestionCoordinator {
                 await applyFailure(error.localizedDescription, workID: workID)
             }
         }
+    }
+
+    func generateSuggestionResult(for request: SuggestionRequest) async throws -> SuggestionResult {
+        let grammarStart = Date()
+        if request.isGrammarCheckingEnabled,
+           let correction = await grammarService.check(request.prefixText) {
+            return SuggestionResult(
+                generation: request.generation,
+                rawText: correction.corrected,
+                text: correction.ghostSuggestion,
+                latency: Date().timeIntervalSince(grammarStart)
+            )
+        }
+
+        return try await suggestionEngine.generateSuggestion(for: request)
     }
 
     /// Promotes a generated result to `ready` only when it is still fresh for the current field.

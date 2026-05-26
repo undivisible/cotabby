@@ -62,7 +62,8 @@ enum SuggestionRequestFactory {
             customRules: customRules,
             languageInstruction: languageInstruction,
             clipboardContext: boundedClipboardContext,
-            visualContextSummary: boundedVisualContextSummary
+            visualContextSummary: boundedVisualContextSummary,
+            isGrammarCheckingEnabled: settings.isGrammarCheckingEnabled
         )
 
         let request = SuggestionRequest(
@@ -88,6 +89,7 @@ enum SuggestionRequestFactory {
             languageInstruction: languageInstruction,
             clipboardContext: boundedClipboardContext,
             visualContextSummary: boundedVisualContextSummary,
+            isGrammarCheckingEnabled: settings.isGrammarCheckingEnabled,
             isMultiLineEnabled: settings.isMultiLineEnabled
         )
 

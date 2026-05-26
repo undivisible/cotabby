@@ -475,6 +475,22 @@ final class SuggestionSettingsModelDisabledAppsTests: XCTestCase {
         }
     }
 
+    func test_grammarCheckingEnabled_defaultsToFalseAndPersists() {
+        runOnMainActor {
+            let userDefaults = makeUserDefaults()
+            let model = makeModel(userDefaults: userDefaults)
+
+            XCTAssertFalse(model.isGrammarCheckingEnabled)
+            XCTAssertFalse(model.snapshot.isGrammarCheckingEnabled)
+
+            model.setGrammarCheckingEnabled(true)
+            let reloadedModel = makeModel(userDefaults: userDefaults)
+
+            XCTAssertTrue(reloadedModel.isGrammarCheckingEnabled)
+            XCTAssertTrue(reloadedModel.snapshot.isGrammarCheckingEnabled)
+        }
+    }
+
     func test_snapshotPublisher_emitsWhenClipboardContextSettingChanges() {
         let expectation = expectation(description: "snapshot emits after clipboard setting changes")
         var cancellables = Set<AnyCancellable>()
@@ -491,6 +507,28 @@ final class SuggestionSettingsModelDisabledAppsTests: XCTestCase {
                 .store(in: &cancellables)
 
             model.setClipboardContextEnabled(true)
+        }
+
+        wait(for: [expectation], timeout: 1.0)
+        _ = cancellables
+    }
+
+    func test_snapshotPublisher_emitsWhenGrammarCheckingSettingChanges() {
+        let expectation = expectation(description: "snapshot emits after grammar setting changes")
+        var cancellables = Set<AnyCancellable>()
+
+        runOnMainActor {
+            let model = makeModel()
+
+            model.snapshotPublisher
+                .dropFirst()
+                .sink { snapshot in
+                    XCTAssertTrue(snapshot.isGrammarCheckingEnabled)
+                    expectation.fulfill()
+                }
+                .store(in: &cancellables)
+
+            model.setGrammarCheckingEnabled(true)
         }
 
         wait(for: [expectation], timeout: 1.0)

@@ -24,6 +24,7 @@ final class SuggestionSettingsModel: ObservableObject {
     @Published private(set) var responseLanguage: SuggestionLanguage
     @Published private(set) var debounceMilliseconds: Int
     @Published private(set) var focusPollIntervalMilliseconds: Int
+    @Published private(set) var isGrammarCheckingEnabled: Bool
     @Published private(set) var isMultiLineEnabled: Bool
     @Published private(set) var acceptanceKeyCode: CGKeyCode
     @Published private(set) var acceptanceKeyLabel: String
@@ -44,6 +45,7 @@ final class SuggestionSettingsModel: ObservableObject {
     private static let responseLanguageDefaultsKey = "cotabbyResponseLanguage"
     private static let debounceMillisecondsDefaultsKey = "cotabbyDebounceMilliseconds"
     private static let focusPollIntervalMillisecondsDefaultsKey = "cotabbyFocusPollIntervalMilliseconds"
+    private static let grammarCheckingEnabledDefaultsKey = "cotabbyGrammarCheckingEnabled"
     private static let multiLineEnabledDefaultsKey = "cotabbyMultiLineEnabled"
     private static let acceptanceKeyCodeDefaultsKey = "cotabbyAcceptanceKeyCode"
     private static let acceptanceKeyLabelDefaultsKey = "cotabbyAcceptanceKeyLabel"
@@ -127,6 +129,8 @@ final class SuggestionSettingsModel: ObservableObject {
         }()
 
         let resolvedMultiLineEnabled = userDefaults.object(forKey: Self.multiLineEnabledDefaultsKey) as? Bool ?? false
+        let resolvedGrammarCheckingEnabled =
+            userDefaults.object(forKey: Self.grammarCheckingEnabledDefaultsKey) as? Bool ?? false
 
         let resolvedAcceptanceKeyCode = CGKeyCode(
             userDefaults.object(forKey: Self.acceptanceKeyCodeDefaultsKey) as? Int
@@ -154,6 +158,7 @@ final class SuggestionSettingsModel: ObservableObject {
         responseLanguage = resolvedResponseLanguage
         debounceMilliseconds = resolvedDebounceMilliseconds
         focusPollIntervalMilliseconds = resolvedFocusPollIntervalMilliseconds
+        isGrammarCheckingEnabled = resolvedGrammarCheckingEnabled
         isMultiLineEnabled = resolvedMultiLineEnabled
         acceptanceKeyCode = resolvedAcceptanceKeyCode
         acceptanceKeyLabel = resolvedAcceptanceKeyLabel
@@ -172,6 +177,7 @@ final class SuggestionSettingsModel: ObservableObject {
         userDefaults.set(resolvedResponseLanguage.rawValue, forKey: Self.responseLanguageDefaultsKey)
         userDefaults.set(resolvedDebounceMilliseconds, forKey: Self.debounceMillisecondsDefaultsKey)
         userDefaults.set(resolvedFocusPollIntervalMilliseconds, forKey: Self.focusPollIntervalMillisecondsDefaultsKey)
+        userDefaults.set(resolvedGrammarCheckingEnabled, forKey: Self.grammarCheckingEnabledDefaultsKey)
         userDefaults.set(resolvedMultiLineEnabled, forKey: Self.multiLineEnabledDefaultsKey)
         userDefaults.set(Int(resolvedAcceptanceKeyCode), forKey: Self.acceptanceKeyCodeDefaultsKey)
         userDefaults.set(resolvedAcceptanceKeyLabel, forKey: Self.acceptanceKeyLabelDefaultsKey)
@@ -196,6 +202,7 @@ final class SuggestionSettingsModel: ObservableObject {
             responseLanguage: responseLanguage,
             debounceMilliseconds: debounceMilliseconds,
             focusPollIntervalMilliseconds: focusPollIntervalMilliseconds,
+            isGrammarCheckingEnabled: isGrammarCheckingEnabled,
             isMultiLineEnabled: isMultiLineEnabled
         )
     }
@@ -233,6 +240,14 @@ final class SuggestionSettingsModel: ObservableObject {
         }
         isMultiLineEnabled = enabled
         userDefaults.set(enabled, forKey: Self.multiLineEnabledDefaultsKey)
+    }
+
+    func setGrammarCheckingEnabled(_ enabled: Bool) {
+        guard isGrammarCheckingEnabled != enabled else {
+            return
+        }
+        isGrammarCheckingEnabled = enabled
+        userDefaults.set(enabled, forKey: Self.grammarCheckingEnabledDefaultsKey)
     }
 
     func setDebounceMilliseconds(_ value: Int) {
@@ -583,12 +598,17 @@ extension SuggestionSettingsModel: SuggestionSettingsProviding {
             ),
             $isClipboardContextEnabled,
             Publishers.CombineLatest3($userName, $customRules, $responseLanguage),
-            Publishers.CombineLatest3($debounceMilliseconds, $focusPollIntervalMilliseconds, $isMultiLineEnabled)
+            Publishers.CombineLatest4(
+                $debounceMilliseconds,
+                $focusPollIntervalMilliseconds,
+                $isGrammarCheckingEnabled,
+                $isMultiLineEnabled
+            )
         )
         .map { combinedSettings, clipboardContextEnabled, profile, timing in
             let (globallyEnabled, disabledAppRules, engine, wordCountPreset) = combinedSettings
             let (userName, customRules, responseLanguage) = profile
-            let (debounce, focusPoll, multiLine) = timing
+            let (debounce, focusPoll, grammarChecking, multiLine) = timing
             return SuggestionSettingsSnapshot(
                 isGloballyEnabled: globallyEnabled,
                 disabledAppBundleIdentifiers: Set(disabledAppRules.map(\.bundleIdentifier)),
@@ -600,6 +620,7 @@ extension SuggestionSettingsModel: SuggestionSettingsProviding {
                 responseLanguage: responseLanguage,
                 debounceMilliseconds: debounce,
                 focusPollIntervalMilliseconds: focusPoll,
+                isGrammarCheckingEnabled: grammarChecking,
                 isMultiLineEnabled: multiLine
             )
         }

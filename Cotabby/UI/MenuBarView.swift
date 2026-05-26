@@ -86,6 +86,10 @@ struct MenuBarView: View {
                 .toggleStyle(.switch)
                 .controlSize(.small)
 
+            Toggle("Check Grammar and Spelling", isOn: grammarCheckingEnabledBinding)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+
             Toggle("Show Indicator", isOn: showIndicatorBinding)
                 .toggleStyle(.switch)
                 .controlSize(.small)
@@ -261,6 +265,13 @@ struct MenuBarView: View {
         Binding(
             get: { suggestionSettings.isClipboardContextEnabled },
             set: { suggestionSettings.setClipboardContextEnabled($0) }
+        )
+    }
+
+    private var grammarCheckingEnabledBinding: Binding<Bool> {
+        Binding(
+            get: { suggestionSettings.isGrammarCheckingEnabled },
+            set: { suggestionSettings.setGrammarCheckingEnabled($0) }
         )
     }
 

@@ -48,6 +48,9 @@ enum FoundationModelPromptRenderer {
         if let languageInstruction = request.languageInstruction, !languageInstruction.isEmpty {
             lines.append(languageInstruction)
         }
+        if request.isGrammarCheckingEnabled {
+            lines.append("Keep grammar, spelling, and punctuation correct in the continuation without rewriting text before the caret.")
+        }
 
         // We intentionally do NOT inject the user's name here. On the chat-tuned system model a
         // stated name is the single biggest trigger for breaking character ("Jacob, how are
