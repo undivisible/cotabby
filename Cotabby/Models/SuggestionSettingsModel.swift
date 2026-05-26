@@ -25,6 +25,7 @@ final class SuggestionSettingsModel: ObservableObject {
     @Published private(set) var debounceMilliseconds: Int
     @Published private(set) var focusPollIntervalMilliseconds: Int
     @Published private(set) var isMultiLineEnabled: Bool
+    @Published private(set) var perAppModelRules: [String: PerAppModelRule]
     @Published private(set) var acceptanceKeyCode: CGKeyCode
     @Published private(set) var acceptanceKeyLabel: String
     @Published private(set) var fullAcceptanceKeyCode: CGKeyCode
@@ -45,6 +46,7 @@ final class SuggestionSettingsModel: ObservableObject {
     private static let debounceMillisecondsDefaultsKey = "cotabbyDebounceMilliseconds"
     private static let focusPollIntervalMillisecondsDefaultsKey = "cotabbyFocusPollIntervalMilliseconds"
     private static let multiLineEnabledDefaultsKey = "cotabbyMultiLineEnabled"
+    private static let perAppModelRulesDefaultsKey = "cotabbyPerAppModelRules"
     private static let acceptanceKeyCodeDefaultsKey = "cotabbyAcceptanceKeyCode"
     private static let acceptanceKeyLabelDefaultsKey = "cotabbyAcceptanceKeyLabel"
     private static let fullAcceptanceKeyCodeDefaultsKey = "cotabbyFullAcceptanceKeyCode"
@@ -128,6 +130,12 @@ final class SuggestionSettingsModel: ObservableObject {
 
         let resolvedMultiLineEnabled = userDefaults.object(forKey: Self.multiLineEnabledDefaultsKey) as? Bool ?? false
 
+        let resolvedPerAppModelRules: [String: PerAppModelRule]
+        if let data = userDefaults.data(forKey: Self.perAppModelRulesDefaultsKey),
+           let decoded = try? JSONDecoder().decode([String: PerAppModelRule].self, from: data) {
+            resolvedPerAppModelRules = decoded
+        } else { resolvedPerAppModelRules = [:] }
+
         let resolvedAcceptanceKeyCode = CGKeyCode(
             userDefaults.object(forKey: Self.acceptanceKeyCodeDefaultsKey) as? Int
                 ?? Int(Self.defaultAcceptanceKeyCode)
@@ -155,6 +163,7 @@ final class SuggestionSettingsModel: ObservableObject {
         debounceMilliseconds = resolvedDebounceMilliseconds
         focusPollIntervalMilliseconds = resolvedFocusPollIntervalMilliseconds
         isMultiLineEnabled = resolvedMultiLineEnabled
+        perAppModelRules = resolvedPerAppModelRules
         acceptanceKeyCode = resolvedAcceptanceKeyCode
         acceptanceKeyLabel = resolvedAcceptanceKeyLabel
         fullAcceptanceKeyCode = resolvedFullAcceptanceKeyCode
@@ -196,7 +205,8 @@ final class SuggestionSettingsModel: ObservableObject {
             responseLanguage: responseLanguage,
             debounceMilliseconds: debounceMilliseconds,
             focusPollIntervalMilliseconds: focusPollIntervalMilliseconds,
-            isMultiLineEnabled: isMultiLineEnabled
+            isMultiLineEnabled: isMultiLineEnabled,
+            perAppModelRules: perAppModelRules
         )
     }
 
@@ -207,6 +217,15 @@ final class SuggestionSettingsModel: ObservableObject {
 
         selectedEngine = engine
         persistSelectedEngine(engine)
+    }
+
+    func setPerAppModelRule(_ rule: PerAppModelRule) {
+        perAppModelRules[rule.bundleIdentifier] = rule
+        if let data = try? JSONEncoder().encode(perAppModelRules) { userDefaults.set(data, forKey: Self.perAppModelRulesDefaultsKey) }
+    }
+    func removePerAppModelRule(bundleIdentifier: String) {
+        perAppModelRules.removeValue(forKey: bundleIdentifier)
+        if let data = try? JSONEncoder().encode(perAppModelRules) { userDefaults.set(data, forKey: Self.perAppModelRulesDefaultsKey) }
     }
 
     func selectWordCountPreset(_ preset: SuggestionWordCountPreset) {
@@ -574,18 +593,22 @@ final class SuggestionSettingsModel: ObservableObject {
 
 extension SuggestionSettingsModel: SuggestionSettingsProviding {
     var snapshotPublisher: AnyPublisher<SuggestionSettingsSnapshot, Never> {
-        Publishers.CombineLatest4(
+        Publishers.CombineLatest(
             Publishers.CombineLatest4(
-                $isGloballyEnabled,
-                $disabledAppRules,
-                $selectedEngine,
-                $selectedWordCountPreset
+                Publishers.CombineLatest4(
+                    $isGloballyEnabled,
+                    $disabledAppRules,
+                    $selectedEngine,
+                    $selectedWordCountPreset
+                ),
+                $isClipboardContextEnabled,
+                Publishers.CombineLatest3($userName, $customRules, $responseLanguage),
+                Publishers.CombineLatest3($debounceMilliseconds, $focusPollIntervalMilliseconds, $isMultiLineEnabled)
             ),
-            $isClipboardContextEnabled,
-            Publishers.CombineLatest3($userName, $customRules, $responseLanguage),
-            Publishers.CombineLatest3($debounceMilliseconds, $focusPollIntervalMilliseconds, $isMultiLineEnabled)
+            $perAppModelRules
         )
-        .map { combinedSettings, clipboardContextEnabled, profile, timing in
+        .map { inner, perAppModelRules in
+            let (combinedSettings, clipboardContextEnabled, profile, timing) = inner
             let (globallyEnabled, disabledAppRules, engine, wordCountPreset) = combinedSettings
             let (userName, customRules, responseLanguage) = profile
             let (debounce, focusPoll, multiLine) = timing
@@ -600,7 +623,8 @@ extension SuggestionSettingsModel: SuggestionSettingsProviding {
                 responseLanguage: responseLanguage,
                 debounceMilliseconds: debounce,
                 focusPollIntervalMilliseconds: focusPoll,
-                isMultiLineEnabled: multiLine
+                isMultiLineEnabled: multiLine,
+                perAppModelRules: perAppModelRules
             )
         }
         .removeDuplicates()

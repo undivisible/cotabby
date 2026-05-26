@@ -7,7 +7,7 @@ import Foundation
 /// The important architectural distinction is:
 /// - a local GGUF file is a model option inside the llama runtime
 /// - Apple Intelligence vs. local llama is an engine choice above the runtime layer
-enum SuggestionEngineKind: String, CaseIterable, Equatable, Hashable, Sendable, Identifiable {
+enum SuggestionEngineKind: String, CaseIterable, Codable, Equatable, Hashable, Sendable, Identifiable {
     case appleIntelligence
     case llamaOpenSource
 
@@ -34,14 +34,19 @@ enum SuggestionEngineKind: String, CaseIterable, Equatable, Hashable, Sendable, 
 }
 
 /// A user-authored app blocklist entry.
-///
-/// The bundle identifier is the durable identity used by the suggestion pipeline. The display name
-/// is saved only so Settings can show a readable list without having to resolve installed
-/// applications again on every launch.
 struct DisabledApplicationRule: Codable, Equatable, Identifiable, Sendable {
     let bundleIdentifier: String
     let displayName: String
+    var id: String { bundleIdentifier }
+}
 
+/// Per-application model override.
+/// Users can choose different models for different apps (e.g., zeta-2 for IDEs, qwen for email).
+struct PerAppModelRule: Codable, Equatable, Identifiable, Sendable {
+    let bundleIdentifier: String
+    let displayName: String
+    let modelIdentifier: String
+    let engine: SuggestionEngineKind
     var id: String { bundleIdentifier }
 }
 
@@ -53,15 +58,27 @@ struct SuggestionSettingsSnapshot: Equatable, Sendable {
     let selectedEngine: SuggestionEngineKind
     let selectedWordCountPreset: SuggestionWordCountPreset
     let isClipboardContextEnabled: Bool
-    /// User-authored profile data for Cotabby's single instruction-rendered completion prompt.
-    /// This travels in the snapshot so generation uses the same value the Settings UI shows.
     let userName: String
-    /// User-authored style rules, carried in the snapshot so generation uses the same value the
-    /// Settings UI shows.
     let customRules: [String]
-    /// Forces the completion language. English emits no prompt directive.
     let responseLanguage: SuggestionLanguage
     let debounceMilliseconds: Int
     let focusPollIntervalMilliseconds: Int
     let isMultiLineEnabled: Bool
+    let perAppModelRules: [String: PerAppModelRule]
+
+    /// Returns the engine to use for a given app, respecting per-app overrides.
+    func effectiveEngine(for bundleIdentifier: String?) -> SuggestionEngineKind {
+        guard let id = bundleIdentifier, let rule = perAppModelRules[id] else {
+            return selectedEngine
+        }
+        return rule.engine
+    }
+
+    /// Returns the model override for a given app, if any.
+    func effectiveModel(for bundleIdentifier: String?) -> String? {
+        guard let id = bundleIdentifier, let rule = perAppModelRules[id] else {
+            return nil
+        }
+        return rule.modelIdentifier
+    }
 }

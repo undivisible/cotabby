@@ -22,7 +22,7 @@ final class SuggestionEngineRouter {
     }
 
     func generateSuggestion(for request: SuggestionRequest) async throws -> SuggestionResult {
-        switch suggestionSettings.selectedEngine {
+        let engine = suggestionSettings.snapshot.effectiveEngine(for: request.context.bundleIdentifier); switch engine {
         case .appleIntelligence:
             CotabbyLogger.suggestion.debug("Routing to Apple Intelligence engine")
             do {
