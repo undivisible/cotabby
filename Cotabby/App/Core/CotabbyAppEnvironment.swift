@@ -27,6 +27,7 @@ final class CotabbyAppEnvironment {
     let settingsCoordinator: SettingsCoordinator
     let activationIndicatorController: ActivationIndicatorController
     let focusDebugOverlayController: FocusDebugOverlayController?
+    let grammarService: GrammarService
 
     private var cancellables = Set<AnyCancellable>()
 
@@ -162,6 +163,7 @@ final class CotabbyAppEnvironment {
         self.focusDebugOverlayController = FocusDebugOverlayController.isEnabled
             ? FocusDebugOverlayController()
             : nil
+        self.grammarService = GrammarService()
 
         // Update the AX polling timer whenever the user changes the poll interval setting.
         suggestionSettings.$focusPollIntervalMilliseconds
