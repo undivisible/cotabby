@@ -178,6 +178,19 @@ final class LlamaPromptRendererTests: XCTestCase {
         XCTAssertTrue(prompt.contains("UNIQUE_CLIPBOARD_MARKER"))
     }
 
+    func test_instructionPrompt_includesAppCustomizationSnippetWhenProvided() {
+        let prompt = LlamaPromptRenderer.prompt(
+            prefixText: "PREFIX",
+            applicationName: "App",
+            completionLengthInstruction: "Short.",
+            userName: nil,
+            appCustomizationSnippet: "UNIQUE_APP_CUSTOMIZATION_MARKER"
+        )
+
+        XCTAssertTrue(prompt.contains("App-specific context:"))
+        XCTAssertTrue(prompt.contains("UNIQUE_APP_CUSTOMIZATION_MARKER"))
+    }
+
     func test_instructionPrompt_omitsVisualContextSummaryWhenNil() {
         let prompt = LlamaPromptRenderer.prompt(
             prefixText: "PREFIX",
@@ -233,6 +246,7 @@ final class LlamaPromptRendererTests: XCTestCase {
             customRules: [],
             languageInstruction: nil,
             clipboardContext: nil,
+            appCustomizationSnippet: nil,
             visualContextSummary: nil,
             isMultiLineEnabled: false
         )

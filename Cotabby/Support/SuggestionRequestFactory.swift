@@ -19,6 +19,7 @@ struct SuggestionRequestBuildResult: Equatable, Sendable {
 /// This type has no access to UserDefaults, tasks, overlays, or runtime services.
 enum SuggestionRequestFactory {
     private static let maxClipboardContextCharacters = 1_200
+    private static let maxAppCustomizationCharacters = 500
 
     /// Require at least one non-whitespace character so we don't suggest on a blank field.
     /// No trailing-space gate — the debounce handles rapid keystroke settling, and
@@ -34,6 +35,7 @@ enum SuggestionRequestFactory {
         settings: SuggestionSettingsSnapshot,
         configuration: SuggestionConfiguration,
         clipboardContext: String? = nil,
+        appCustomizationSnippet: String? = nil,
         visualContextSummary: String? = nil
     ) -> SuggestionRequestBuildResult {
         let prefixText = truncatedPromptPrefix(
@@ -51,6 +53,9 @@ enum SuggestionRequestFactory {
             settings: settings,
             prefixText: prefixText
         )
+        let boundedAppCustomizationSnippet = activeAppCustomizationSnippet(
+            rawSnippet: appCustomizationSnippet
+        )
         let boundedVisualContextSummary = activeVisualContextSummary(
             rawSummary: visualContextSummary
         )
@@ -62,6 +67,7 @@ enum SuggestionRequestFactory {
             customRules: customRules,
             languageInstruction: languageInstruction,
             clipboardContext: boundedClipboardContext,
+            appCustomizationSnippet: boundedAppCustomizationSnippet,
             visualContextSummary: boundedVisualContextSummary
         )
 
@@ -87,6 +93,7 @@ enum SuggestionRequestFactory {
             customRules: customRules,
             languageInstruction: languageInstruction,
             clipboardContext: boundedClipboardContext,
+            appCustomizationSnippet: boundedAppCustomizationSnippet,
             visualContextSummary: boundedVisualContextSummary,
             isMultiLineEnabled: settings.isMultiLineEnabled
         )
@@ -145,6 +152,21 @@ enum SuggestionRequestFactory {
             prefixText: prefixText
         )
         return clippedText(distilled, maxCharacters: maxClipboardContextCharacters)
+    }
+
+    private static func activeAppCustomizationSnippet(rawSnippet: String?) -> String? {
+        guard let rawSnippet else {
+            return nil
+        }
+
+        let sanitizedSnippet = PromptContextSanitizer.sanitize(rawSnippet)
+        guard !sanitizedSnippet.isEmpty,
+              PromptContextSanitizer.containsAlphanumericSignal(sanitizedSnippet)
+        else {
+            return nil
+        }
+
+        return clippedText(sanitizedSnippet, maxCharacters: maxAppCustomizationCharacters)
     }
 
     private static func activeVisualContextSummary(rawSummary: String?) -> String? {

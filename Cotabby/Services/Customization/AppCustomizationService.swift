@@ -16,41 +16,69 @@ struct AppCustomization: Codable, Equatable {
 /// patterns and generate contextual prompt snippets. No hardcoded rules —
 /// all pattern detection is done by the model.
 @MainActor
-final class AppCustomizationService: ObservableObject {
+final class AppCustomizationService: ObservableObject, AppCustomizationProviding {
     @Published var customizations: [String: AppCustomization] = [:]
 
-    private let storageKey = "cotabby.appCustomizations"
+    private let userDefaults: UserDefaults
+    private let storageKey: String
     private let maxSamples = 10
+    private let maxSampleCharacters = 500
+    private let maxPromptSnippetCharacters = 500
 
-    init() { load() }
+    init(
+        userDefaults: UserDefaults = .standard,
+        storageKey: String = "cotabby.appCustomizations"
+    ) {
+        self.userDefaults = userDefaults
+        self.storageKey = storageKey
+        load()
+    }
 
     func recordClipboard(content: String, bundleIdentifier: String, appName: String) {
-        guard !content.isEmpty, content.count > 3 else { return }
+        let sanitizedContent = PromptContextSanitizer.sanitize(
+            content,
+            maxCharacters: maxSampleCharacters
+        )
+        guard !sanitizedContent.isEmpty, sanitizedContent.count > 3 else { return }
 
-        var c = customizations[bundleIdentifier] ?? AppCustomization(appName: appName, bundleIdentifier: bundleIdentifier)
+        var customization = customizations[bundleIdentifier] ?? AppCustomization(appName: appName, bundleIdentifier: bundleIdentifier)
 
-        if !c.clipboardSamples.contains(content) {
-            c.clipboardSamples.append(content)
-            if c.clipboardSamples.count > maxSamples { c.clipboardSamples.removeFirst() }
+        if !customization.clipboardSamples.contains(sanitizedContent) {
+            customization.clipboardSamples.append(sanitizedContent)
+            if customization.clipboardSamples.count > maxSamples { customization.clipboardSamples.removeFirst() }
         }
 
-        c.lastUsed = Date()
-        c.usageCount += 1
-        customizations[bundleIdentifier] = c
+        customization.lastUsed = Date()
+        customization.usageCount += 1
+        customizations[bundleIdentifier] = customization
         save()
 
         Task { await analyzePatterns(for: bundleIdentifier) }
     }
 
     func promptSnippet(for bundleIdentifier: String) -> String? {
-        guard let c = customizations[bundleIdentifier], c.usageCount >= 3 else { return nil }
-        if let summary = c.lastPatternSummary { return "[\(c.appName): \(summary)]" }
-        return "[App: \(c.appName). Usage: \(c.usageCount)x]"
+        guard let customization = customizations[bundleIdentifier], customization.usageCount >= 3 else { return nil }
+        if let summary = customization.lastPatternSummary {
+            let sanitizedSummary = PromptContextSanitizer.sanitize(
+                summary,
+                maxCharacters: maxPromptSnippetCharacters
+            )
+            if !sanitizedSummary.isEmpty {
+                return "[\(customization.appName): \(sanitizedSummary)]"
+            }
+        }
+
+        let recentSamples = customization.clipboardSamples.suffix(3).reversed().joined(separator: "\n")
+        let snippet = PromptContextSanitizer.sanitize(
+            recentSamples,
+            maxCharacters: maxPromptSnippetCharacters
+        )
+        guard !snippet.isEmpty else { return nil }
+        return "[\(customization.appName) recent clipboard: \(snippet)]"
     }
 
     func reset(bundleIdentifier: String? = nil) {
-        if let id = bundleIdentifier { customizations.removeValue(forKey: id) }
-        else { customizations.removeAll() }
+        if let id = bundleIdentifier { customizations.removeValue(forKey: id) } else { customizations.removeAll() }
         save()
     }
 
@@ -66,14 +94,14 @@ final class AppCustomizationService: ObservableObject {
     }
 
     private func analyzePatterns(for bundleIdentifier: String) async {
-        guard let c = customizations[bundleIdentifier], c.clipboardSamples.count >= 3 else { return }
+        guard let customization = customizations[bundleIdentifier], customization.clipboardSamples.count >= 3 else { return }
         guard let modelPath = Self.findModel() else { return }
 
-        let samples = c.clipboardSamples.suffix(3).joined(separator: "\n---\n")
+        let samples = customization.clipboardSamples.suffix(3).joined(separator: "\n---\n")
         let snippet = String(samples.prefix(600))
 
         let prompt = """
-        Analyze these clipboard entries from the app '\(c.appName)'.
+        Analyze these clipboard entries from the app '\(customization.appName)'.
         Describe the content type and usage pattern in ONE short sentence (max 15 words).
         Examples: "Code snippets, mostly Rust functions" or "URLs from GitHub repos" or "Email drafts and replies".
 
@@ -117,7 +145,7 @@ final class AppCustomizationService: ObservableObject {
             let summary = output.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !summary.isEmpty else { return }
 
-            var updated = c
+            var updated = customization
             updated.lastPatternSummary = summary
             customizations[bundleIdentifier] = updated
             save()
@@ -125,7 +153,7 @@ final class AppCustomizationService: ObservableObject {
     }
 
     private func load() {
-        guard let data = UserDefaults.standard.data(forKey: storageKey),
+        guard let data = userDefaults.data(forKey: storageKey),
               let decoded = try? JSONDecoder().decode([String: AppCustomization].self, from: data)
         else { return }
         customizations = decoded
@@ -133,6 +161,6 @@ final class AppCustomizationService: ObservableObject {
 
     private func save() {
         guard let data = try? JSONEncoder().encode(customizations) else { return }
-        UserDefaults.standard.set(data, forKey: storageKey)
+        userDefaults.set(data, forKey: storageKey)
     }
 }

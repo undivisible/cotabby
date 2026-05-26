@@ -213,6 +213,7 @@ struct SuggestionRequest: Equatable, Sendable {
     let languageInstruction: String?
     /// Ephemeral clipboard context captured only when the user has enabled clipboard prompting.
     let clipboardContext: String?
+    let appCustomizationSnippet: String?
     /// Ephemeral screen context summary injected only when available for the active text field.
     let visualContextSummary: String?
     /// When enabled, the normalizer keeps multiple lines instead of truncating to the first line.

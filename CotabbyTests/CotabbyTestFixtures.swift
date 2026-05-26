@@ -98,6 +98,7 @@ enum CotabbyTestFixtures {
         customRules: [String] = [],
         languageInstruction: String? = nil,
         clipboardContext: String? = nil,
+        appCustomizationSnippet: String? = nil,
         visualContextSummary: String? = nil,
         isMultiLineEnabled: Bool = false
     ) -> SuggestionRequest {
@@ -126,6 +127,7 @@ enum CotabbyTestFixtures {
             customRules: customRules,
             languageInstruction: languageInstruction,
             clipboardContext: clipboardContext,
+            appCustomizationSnippet: appCustomizationSnippet,
             visualContextSummary: visualContextSummary,
             isMultiLineEnabled: isMultiLineEnabled
         )

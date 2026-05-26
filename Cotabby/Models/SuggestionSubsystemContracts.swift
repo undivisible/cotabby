@@ -70,6 +70,12 @@ protocol ClipboardRelevanceFiltering: AnyObject {
 }
 
 @MainActor
+protocol AppCustomizationProviding: AnyObject {
+    func recordClipboard(content: String, bundleIdentifier: String, appName: String)
+    func promptSnippet(for bundleIdentifier: String) -> String?
+}
+
+@MainActor
 protocol SuggestionInserting: AnyObject {
     var lastErrorMessage: String? { get }
 

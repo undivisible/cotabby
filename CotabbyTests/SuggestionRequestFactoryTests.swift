@@ -180,6 +180,36 @@ final class SuggestionRequestFactoryTests: XCTestCase {
         XCTAssertTrue(result.promptPreview.contains("Calendar window says project review at 3 PM."))
     }
 
+    func test_buildRequest_carriesAppCustomizationSnippetWhenProvided() {
+        let context = CotabbyTestFixtures.focusedInputContext(precedingText: "Hello")
+
+        let result = SuggestionRequestFactory.buildRequest(
+            context: context,
+            settings: CotabbyTestFixtures.settingsSnapshot(),
+            configuration: .standard,
+            appCustomizationSnippet: "  `Mostly PR links + release notes` ---  "
+        )
+
+        XCTAssertEqual(result.request.appCustomizationSnippet, "Mostly PR links release notes")
+        XCTAssertTrue(result.promptPreview.contains("App-specific context:"))
+        XCTAssertTrue(result.promptPreview.contains("Mostly PR links release notes"))
+        XCTAssertFalse(result.promptPreview.contains("---"))
+    }
+
+    func test_buildRequest_omitsEmptyAppCustomizationSnippet() {
+        let context = CotabbyTestFixtures.focusedInputContext(precedingText: "Hello")
+
+        let result = SuggestionRequestFactory.buildRequest(
+            context: context,
+            settings: CotabbyTestFixtures.settingsSnapshot(),
+            configuration: .standard,
+            appCustomizationSnippet: " +++ "
+        )
+
+        XCTAssertNil(result.request.appCustomizationSnippet)
+        XCTAssertFalse(result.promptPreview.contains("App-specific context:"))
+    }
+
     func test_buildRequest_carriesClipboardContextWhenEnabled() {
         let context = CotabbyTestFixtures.focusedInputContext(precedingText: "Hello")
 

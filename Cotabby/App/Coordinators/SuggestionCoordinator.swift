@@ -43,6 +43,7 @@ final class SuggestionCoordinator: ObservableObject {
     let suggestionSettings: any SuggestionSettingsProviding
     let clipboardContextProvider: any ClipboardContextProviding
     let clipboardRelevanceFilter: any ClipboardRelevanceFiltering
+    let appCustomizationService: any AppCustomizationProviding
     let visualContextCoordinator: any VisualContextCoordinating
     let interactionState: SuggestionInteractionState
     let workController: SuggestionWorkController
@@ -72,6 +73,7 @@ final class SuggestionCoordinator: ObservableObject {
         suggestionSettings: any SuggestionSettingsProviding,
         clipboardContextProvider: any ClipboardContextProviding,
         clipboardRelevanceFilter: any ClipboardRelevanceFiltering,
+        appCustomizationService: any AppCustomizationProviding,
         visualContextCoordinator: any VisualContextCoordinating,
         interactionState: SuggestionInteractionState,
         workController: SuggestionWorkController,
@@ -90,6 +92,7 @@ final class SuggestionCoordinator: ObservableObject {
         self.suggestionSettings = suggestionSettings
         self.clipboardContextProvider = clipboardContextProvider
         self.clipboardRelevanceFilter = clipboardRelevanceFilter
+        self.appCustomizationService = appCustomizationService
         self.visualContextCoordinator = visualContextCoordinator
         self.interactionState = interactionState
         self.workController = workController

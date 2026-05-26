@@ -38,7 +38,7 @@ enum FoundationModelPromptRenderer {
             // shared token budget (`maximumResponseTokens` ← `request.maxPredictionTokens`).
             "Do not repeat or quote the existing text.",
             "Match the existing tone, language, casing, and punctuation.",
-            "Use clipboard and screen context only when it directly helps the inline continuation.",
+            "Use clipboard, screen, and app-specific context only when it directly helps the inline continuation.",
             "Output plain text only: no labels, bullets, markdown, surrounding quotation marks, "
                 + "or explanation."
         ]
@@ -120,6 +120,12 @@ enum FoundationModelPromptRenderer {
             sections.append("")
             sections.append("User's clipboard:")
             sections.append(clipboardContext)
+        }
+        if let appCustomizationSnippet = request.appCustomizationSnippet,
+           !appCustomizationSnippet.isEmpty {
+            sections.append("")
+            sections.append("App-specific context:")
+            sections.append(appCustomizationSnippet)
         }
 
         sections.append(contentsOf: [

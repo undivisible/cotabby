@@ -76,6 +76,18 @@ final class FoundationModelPromptRendererTests: XCTestCase {
         XCTAssertTrue(prompt.contains("UNIQUE_APPLE_CLIPBOARD_MARKER"))
     }
 
+    func test_prompt_includesAppCustomizationSnippetWhenProvided() {
+        let request = CotabbyTestFixtures.suggestionRequest(
+            prefixText: "Continue this",
+            appCustomizationSnippet: "UNIQUE_APPLE_APP_CUSTOMIZATION_MARKER"
+        )
+
+        let prompt = FoundationModelPromptRenderer.prompt(for: request)
+
+        XCTAssertTrue(prompt.contains("App-specific context:"))
+        XCTAssertTrue(prompt.contains("UNIQUE_APPLE_APP_CUSTOMIZATION_MARKER"))
+    }
+
     func test_prompt_returnsFallbackWhenPrefixIsEmptyAfterTrimming() {
         let request = CotabbyTestFixtures.suggestionRequest(
             prefixText: " \n ",
@@ -104,6 +116,52 @@ final class FoundationModelPromptRendererTests: XCTestCase {
         XCTAssertFalse(preview.contains("UNIQUE_LENGTH_POLICY"))
         XCTAssertTrue(preview.contains("Prompt:\n"))
         XCTAssertTrue(preview.contains("UNIQUE_APPLE_SCREEN_CONTEXT"))
+    }
+}
+
+@MainActor
+final class AppCustomizationServiceTests: XCTestCase {
+    func test_recordClipboardStoresSanitizedBoundedSamplesAndSnippet() throws {
+        let userDefaults = try makeUserDefaults()
+        let service = AppCustomizationService(
+            userDefaults: userDefaults,
+            storageKey: "app-customization-test"
+        )
+        let longClipboard = String(repeating: "a", count: 800)
+
+        service.recordClipboard(
+            content: "  `\(longClipboard)` +++ ",
+            bundleIdentifier: "com.example.Mail",
+            appName: "Mail"
+        )
+        service.recordClipboard(
+            content: "Proposal deadline Friday",
+            bundleIdentifier: "com.example.Mail",
+            appName: "Mail"
+        )
+        service.recordClipboard(
+            content: "Proposal deadline Friday",
+            bundleIdentifier: "com.example.Mail",
+            appName: "Mail"
+        )
+
+        let customization = try XCTUnwrap(service.customizations["com.example.Mail"])
+        XCTAssertEqual(customization.usageCount, 3)
+        XCTAssertEqual(customization.clipboardSamples.count, 2)
+        XCTAssertTrue(customization.clipboardSamples.allSatisfy { $0.count <= 500 })
+        XCTAssertFalse(customization.clipboardSamples.joined().contains("+++"))
+
+        let snippet = try XCTUnwrap(service.promptSnippet(for: "com.example.Mail"))
+        XCTAssertTrue(snippet.contains("Mail"))
+        XCTAssertTrue(snippet.contains("Proposal deadline Friday"))
+        XCTAssertFalse(snippet.contains("+++"))
+    }
+
+    private func makeUserDefaults() throws -> UserDefaults {
+        let suiteName = "AppCustomizationServiceTests-\(UUID().uuidString)"
+        let userDefaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        userDefaults.removePersistentDomain(forName: suiteName)
+        return userDefaults
     }
 }
 

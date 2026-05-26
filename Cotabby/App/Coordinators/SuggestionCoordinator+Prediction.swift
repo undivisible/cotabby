@@ -86,13 +86,18 @@ extension SuggestionCoordinator {
             pasteboardChangeCount: clipboardContextProvider.currentChangeCount,
             precedingText: truncatedPrefix
         )
+        let appCustomizationSnippet = appCustomizationService.promptSnippet(
+            for: context.bundleIdentifier
+        )
         let requestBuildResult = SuggestionRequestFactory.buildRequest(
             context: context,
             settings: settingsSnapshot,
             configuration: configuration,
             clipboardContext: clipboardContext,
+            appCustomizationSnippet: appCustomizationSnippet,
             visualContextSummary: visualContextSummary
         )
+        recordAppCustomizationClipboardIfAvailable(requestBuildResult.request, context: context)
         latestGenerationNumber = context.generation
         latestPromptPreview = requestBuildResult.promptPreview
         latestRawModelOutput = nil
@@ -129,6 +134,21 @@ extension SuggestionCoordinator {
                 await applyFailure(error.localizedDescription, workID: workID)
             }
         }
+    }
+
+    func recordAppCustomizationClipboardIfAvailable(
+        _ request: SuggestionRequest,
+        context: FocusedInputContext
+    ) {
+        guard let promptClipboardContext = request.clipboardContext else {
+            return
+        }
+
+        appCustomizationService.recordClipboard(
+            content: promptClipboardContext,
+            bundleIdentifier: context.bundleIdentifier,
+            appName: context.applicationName
+        )
     }
 
     /// Promotes a generated result to `ready` only when it is still fresh for the current field.

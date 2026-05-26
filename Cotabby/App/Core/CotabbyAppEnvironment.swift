@@ -95,6 +95,7 @@ final class CotabbyAppEnvironment {
         let activationIndicatorController = ActivationIndicatorController()
         let clipboardContextProvider = ClipboardContextProvider()
         let clipboardRelevanceFilter = ClipboardRelevanceFilter()
+        let appCustomizationService = AppCustomizationService()
         let summarizer = LlamaVisualContextSummarizer(runtimeManager: runtimeManager)
         let screenshotContextGenerator = ScreenshotContextGenerator(summarizer: summarizer)
         let visualContextCoordinator = VisualContextCoordinator(
@@ -139,6 +140,7 @@ final class CotabbyAppEnvironment {
             suggestionSettings: suggestionSettings,
             clipboardContextProvider: clipboardContextProvider,
             clipboardRelevanceFilter: clipboardRelevanceFilter,
+            appCustomizationService: appCustomizationService,
             visualContextCoordinator: visualContextCoordinator,
             interactionState: interactionState,
             workController: workController,
@@ -163,7 +165,7 @@ final class CotabbyAppEnvironment {
         self.focusDebugOverlayController = FocusDebugOverlayController.isEnabled
             ? FocusDebugOverlayController()
             : nil
-        self.appCustomizationService = AppCustomizationService()
+        self.appCustomizationService = appCustomizationService
 
         // Update the AX polling timer whenever the user changes the poll interval setting.
         suggestionSettings.$focusPollIntervalMilliseconds

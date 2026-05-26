@@ -21,6 +21,7 @@ enum LlamaPromptRenderer {
         customRules: [String] = [],
         languageInstruction: String? = nil,
         clipboardContext: String? = nil,
+        appCustomizationSnippet: String? = nil,
         visualContextSummary: String? = nil
     ) -> String {
         var sections = [
@@ -65,6 +66,10 @@ enum LlamaPromptRenderer {
         if let clipboardContext, !clipboardContext.isEmpty {
             sections.append("User's clipboard:")
             sections.append(clipboardContext)
+        }
+        if let appCustomizationSnippet, !appCustomizationSnippet.isEmpty {
+            sections.append("App-specific context:")
+            sections.append(appCustomizationSnippet)
         }
 
         // The final task cue sits immediately before the prefix so small instruct models see the
