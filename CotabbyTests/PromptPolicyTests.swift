@@ -141,6 +141,43 @@ final class SuggestionEngineRouterTests: XCTestCase {
         XCTAssertEqual(openSourceEngine.generateCallCount, 1)
     }
 
+    func test_generateSuggestion_usesPerAppEngineOverride() async throws {
+        let settings = SuggestionSettingsModel(
+            configuration: .standard,
+            userDefaults: makeUserDefaults()
+        )
+        settings.selectEngine(.appleIntelligence)
+        settings.setPerAppModelRule(
+            PerAppModelRule(
+                bundleIdentifier: "com.example.TestApp",
+                displayName: "TestApp",
+                modelIdentifier: "coder.gguf",
+                engine: .llamaOpenSource
+            )
+        )
+        let request = CotabbyTestFixtures.suggestionRequest(localModelFilenameOverride: "coder.gguf")
+        let openSourceResult = SuggestionResult(
+            generation: request.generation,
+            rawText: "open source raw",
+            text: "open source text",
+            latency: 0.1
+        )
+        let appleEngine = StubSuggestionEngine(behavior: .failure(SuggestionClientError.unavailable("wrong engine")))
+        let openSourceEngine = StubSuggestionEngine(behavior: .success(openSourceResult))
+        let router = SuggestionEngineRouter(
+            suggestionSettings: settings,
+            foundationModelEngine: appleEngine,
+            llamaEngine: openSourceEngine
+        )
+
+        let result = try await router.generateSuggestion(for: request)
+
+        XCTAssertEqual(result, openSourceResult)
+        XCTAssertEqual(appleEngine.generateCallCount, 0)
+        XCTAssertEqual(openSourceEngine.generateCallCount, 1)
+        XCTAssertEqual(openSourceEngine.requests.first?.localModelFilenameOverride, "coder.gguf")
+    }
+
     private func makeUserDefaults() -> UserDefaults {
         let suiteName = "SuggestionEngineRouterTests-\(UUID().uuidString)"
         guard let userDefaults = UserDefaults(suiteName: suiteName) else {
@@ -153,6 +190,41 @@ final class SuggestionEngineRouterTests: XCTestCase {
     }
 }
 
+final class LlamaPromptCacheHintTrackerTests: XCTestCase {
+    func test_cachedPrefixBytes_resetWhenLocalModelOverrideChanges() {
+        var tracker = LlamaPromptCacheHintTracker()
+        let first = CotabbyTestFixtures.suggestionRequest(
+            prompt: "prefix shared",
+            localModelFilenameOverride: "fast.gguf"
+        )
+        let second = CotabbyTestFixtures.suggestionRequest(
+            prompt: "prefix shared plus more",
+            localModelFilenameOverride: "balanced.gguf"
+        )
+
+        tracker.recordSuccessfulRequest(first)
+
+        XCTAssertNil(tracker.cachedPrefixBytes(for: second))
+    }
+}
+
+@MainActor
+final class LlamaSuggestionEngineTests: XCTestCase {
+    func test_generateSuggestion_passesLocalModelOverrideToRuntime() async throws {
+        let runtime = StubLlamaRuntime()
+        runtime.response = " completion"
+        let engine = LlamaSuggestionEngine(runtime: runtime)
+        let request = CotabbyTestFixtures.suggestionRequest(
+            prompt: "Hello",
+            localModelFilenameOverride: "coder.gguf"
+        )
+
+        _ = try await engine.generateSuggestion(for: request)
+
+        XCTAssertEqual(runtime.generateCalls.first?.localModelFilenameOverride, "coder.gguf")
+    }
+}
+
 @MainActor
 private final class StubSuggestionEngine: SuggestionGenerating {
     enum Behavior {
@@ -162,6 +234,7 @@ private final class StubSuggestionEngine: SuggestionGenerating {
 
     private let behavior: Behavior
     private(set) var generateCallCount = 0
+    private(set) var requests: [SuggestionRequest] = []
 
     init(behavior: Behavior) {
         self.behavior = behavior
@@ -169,6 +242,7 @@ private final class StubSuggestionEngine: SuggestionGenerating {
 
     func generateSuggestion(for request: SuggestionRequest) async throws -> SuggestionResult {
         generateCallCount += 1
+        requests.append(request)
 
         switch behavior {
         case .success(let result):
@@ -179,4 +253,39 @@ private final class StubSuggestionEngine: SuggestionGenerating {
     }
 
     func resetCachedGenerationContext() async {}
+}
+
+@MainActor
+private final class StubLlamaRuntime: LlamaRuntimeGenerating {
+    struct GenerateCall: Equatable {
+        let prompt: String
+        let cachedPrefixBytes: Int?
+        let localModelFilenameOverride: String?
+        let options: LlamaGenerationOptions
+    }
+
+    var response = ""
+    private(set) var generateCalls: [GenerateCall] = []
+    private(set) var resetPromptCacheCallCount = 0
+
+    func generate(
+        prompt: String,
+        cachedPrefixBytes: Int?,
+        localModelFilenameOverride: String?,
+        options: LlamaGenerationOptions
+    ) async throws -> String {
+        generateCalls.append(
+            GenerateCall(
+                prompt: prompt,
+                cachedPrefixBytes: cachedPrefixBytes,
+                localModelFilenameOverride: localModelFilenameOverride,
+                options: options
+            )
+        )
+        return response
+    }
+
+    func resetPromptCache() {
+        resetPromptCacheCallCount += 1
+    }
 }

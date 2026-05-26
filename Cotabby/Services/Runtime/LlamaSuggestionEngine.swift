@@ -2,6 +2,19 @@ import CoreGraphics
 import Foundation
 import Logging
 
+@MainActor
+protocol LlamaRuntimeGenerating: AnyObject {
+    func generate(
+        prompt: String,
+        cachedPrefixBytes: Int?,
+        localModelFilenameOverride: String?,
+        options: LlamaGenerationOptions
+    ) async throws -> String
+    func resetPromptCache()
+}
+
+extension LlamaRuntimeManager: LlamaRuntimeGenerating {}
+
 /// File overview:
 /// Wraps the raw llama runtime with prompt/result normalization that is specific to inline
 /// completion. This is where raw generated text becomes a short suggestion Cotabby can safely show.
@@ -10,11 +23,15 @@ import Logging
 /// That separation matters because prompt strategy changes far more often than model lifecycle code.
 @MainActor
 final class LlamaSuggestionEngine {
-    private let runtimeManager: LlamaRuntimeManager
+    private let runtimeManager: any LlamaRuntimeGenerating
     private var promptCacheHintTracker = LlamaPromptCacheHintTracker()
 
     init(runtimeManager: LlamaRuntimeManager) {
         self.runtimeManager = runtimeManager
+    }
+
+    init(runtime: any LlamaRuntimeGenerating) {
+        runtimeManager = runtime
     }
 
     /// Executes one generation request and packages the raw and normalized result for the coordinator.
@@ -29,6 +46,7 @@ final class LlamaSuggestionEngine {
             let rawSuggestion = try await runtimeManager.generate(
                 prompt: request.prompt,
                 cachedPrefixBytes: cachedPrefixBytes,
+                localModelFilenameOverride: request.localModelFilenameOverride,
                 options: LlamaGenerationOptions(
                     maxPredictionTokens: request.maxPredictionTokens,
                     temperature: request.temperature,
@@ -192,6 +210,7 @@ private extension LlamaPromptCacheHintTracker {
         let minP: Double
         let repetitionPenalty: Double
         let randomSeed: UInt32?
+        let localModelFilenameOverride: String?
 
         init(request: SuggestionRequest) {
             maxPredictionTokens = request.maxPredictionTokens
@@ -201,6 +220,7 @@ private extension LlamaPromptCacheHintTracker {
             minP = request.minP
             repetitionPenalty = request.repetitionPenalty
             randomSeed = request.randomSeed
+            localModelFilenameOverride = request.localModelFilenameOverride
         }
     }
 }

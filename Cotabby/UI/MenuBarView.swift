@@ -24,6 +24,8 @@ struct MenuBarView: View {
     let onOpenSettings: () -> Void
     let onReportFeedback: () -> Void
 
+    private static let defaultModelOverrideSelection = "__cotabby_global_model__"
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             headerSection
@@ -80,6 +82,10 @@ struct MenuBarView: View {
                 Toggle("Enable in \(application.applicationName)", isOn: appEnabledBinding(for: application))
                     .toggleStyle(.switch)
                     .controlSize(.small)
+
+                if !runtimeModel.availableModels.isEmpty {
+                    currentAppModelOverrideRow(for: application)
+                }
             }
 
             Toggle("Include Clipboard Context", isOn: clipboardContextEnabledBinding)
@@ -186,6 +192,29 @@ struct MenuBarView: View {
                 .controlSize(.small)
                 .help("Refresh Available Models")
             }
+        }
+    }
+
+    @ViewBuilder
+    private func currentAppModelOverrideRow(for application: FocusedApplicationIdentity) -> some View {
+        MenuBarPickerRow(title: "Model in \(application.applicationName)") {
+            Picker("Model in \(application.applicationName)", selection: appModelOverrideBinding(for: application)) {
+                Text("Use Global Model")
+                    .tag(Self.defaultModelOverrideSelection)
+
+                if let missingModelIdentifier = missingModelIdentifier(for: application) {
+                    Text("Missing: \(missingModelIdentifier)")
+                        .tag(missingModelIdentifier)
+                }
+
+                ForEach(runtimeModel.availableModels) { model in
+                    Text(model.displayName)
+                        .tag(model.filename)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -335,6 +364,44 @@ struct MenuBarView: View {
                 }
             }
         )
+    }
+
+    private func appModelOverrideBinding(for application: FocusedApplicationIdentity) -> Binding<String> {
+        Binding(
+            get: {
+                suggestionSettings.perAppModelRules[application.bundleIdentifier]?.modelIdentifier
+                    ?? Self.defaultModelOverrideSelection
+            },
+            set: { selection in
+                if selection == Self.defaultModelOverrideSelection {
+                    suggestionSettings.removePerAppModelRule(bundleIdentifier: application.bundleIdentifier)
+                    return
+                }
+
+                guard runtimeModel.availableModels.contains(where: { $0.filename == selection }) else {
+                    return
+                }
+
+                suggestionSettings.setPerAppModelRule(
+                    PerAppModelRule(
+                        bundleIdentifier: application.bundleIdentifier,
+                        displayName: application.applicationName,
+                        modelIdentifier: selection,
+                        engine: .llamaOpenSource
+                    )
+                )
+            }
+        )
+    }
+
+    private func missingModelIdentifier(for application: FocusedApplicationIdentity) -> String? {
+        guard let modelIdentifier = suggestionSettings.perAppModelRules[application.bundleIdentifier]?.modelIdentifier,
+              !runtimeModel.availableModels.contains(where: { $0.filename == modelIdentifier })
+        else {
+            return nil
+        }
+
+        return modelIdentifier
     }
 
     private var runtimePickerDisabled: Bool {

@@ -180,6 +180,32 @@ final class SuggestionRequestFactoryTests: XCTestCase {
         XCTAssertTrue(result.promptPreview.contains("Calendar window says project review at 3 PM."))
     }
 
+    func test_buildRequest_carriesPerAppModelOverrideForFocusedApp() {
+        let context = CotabbyTestFixtures.focusedInputContext(
+            applicationName: "Code",
+            bundleIdentifier: "com.example.Code",
+            precedingText: "func render"
+        )
+        let rule = PerAppModelRule(
+            bundleIdentifier: "com.example.Code",
+            displayName: "Code",
+            modelIdentifier: "coder.gguf",
+            engine: .llamaOpenSource
+        )
+
+        let result = SuggestionRequestFactory.buildRequest(
+            context: context,
+            settings: CotabbyTestFixtures.settingsSnapshot(
+                selectedEngine: .appleIntelligence,
+                perAppModelRules: ["com.example.Code": rule]
+            ),
+            configuration: .standard
+        )
+
+        XCTAssertEqual(result.request.localModelFilenameOverride, "coder.gguf")
+        XCTAssertEqual(result.promptPreview, result.request.prompt)
+    }
+
     func test_buildRequest_carriesClipboardContextWhenEnabled() {
         let context = CotabbyTestFixtures.focusedInputContext(precedingText: "Hello")
 

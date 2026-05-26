@@ -352,13 +352,31 @@ struct SettingsView: View {
     @ViewBuilder
     private var appsSection: some View {
         Section("Apps") {
-            if suggestionSettings.disabledAppRules.isEmpty {
-                Text("No apps are disabled. Apps you turn off from the menu bar will appear here.")
+            let modelRules = sortedPerAppModelRules
+
+            if suggestionSettings.disabledAppRules.isEmpty, modelRules.isEmpty {
+                Text("No app-specific settings yet. Apps you change from the menu bar will appear here.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(suggestionSettings.disabledAppRules) { rule in
-                    disabledAppRuleRow(rule)
+                if !suggestionSettings.disabledAppRules.isEmpty {
+                    Text("Disabled Apps")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    ForEach(suggestionSettings.disabledAppRules) { rule in
+                        disabledAppRuleRow(rule)
+                    }
+                }
+
+                if !modelRules.isEmpty {
+                    Text("Model Overrides")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    ForEach(modelRules) { rule in
+                        perAppModelRuleRow(rule)
+                    }
                 }
             }
         }
@@ -563,9 +581,66 @@ struct SettingsView: View {
         }
     }
 
+    @ViewBuilder
+    private func perAppModelRuleRow(_ rule: PerAppModelRule) -> some View {
+        HStack(spacing: 12) {
+            Image(nsImage: icon(for: rule))
+                .resizable()
+                .frame(width: 28, height: 28)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(rule.displayName)
+
+                Text(rule.bundleIdentifier)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+            }
+
+            Spacer(minLength: 0)
+
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(modelDisplayName(for: rule.modelIdentifier))
+                    .font(.callout)
+
+                if isMissingModel(rule.modelIdentifier) {
+                    Text("Model file missing")
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                } else {
+                    Text(rule.engine.displayLabel)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Button {
+                suggestionSettings.removePerAppModelRule(
+                    bundleIdentifier: rule.bundleIdentifier
+                )
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .help("Remove \(rule.displayName) model override")
+        }
+    }
+
     private func icon(for rule: DisabledApplicationRule) -> NSImage {
         // Bundle IDs are durable; app paths are not. Resolve the current app URL at render time so
         // Settings naturally picks up app updates, moves, or reinstalls without persisting UI cache.
+        guard let appURL = NSWorkspace.shared.urlForApplication(
+            withBundleIdentifier: rule.bundleIdentifier
+        ) else {
+            return NSWorkspace.shared.icon(for: .applicationBundle)
+        }
+
+        return NSWorkspace.shared.icon(forFile: appURL.path)
+    }
+
+    private func icon(for rule: PerAppModelRule) -> NSImage {
         guard let appURL = NSWorkspace.shared.urlForApplication(
             withBundleIdentifier: rule.bundleIdentifier
         ) else {
@@ -715,6 +790,25 @@ struct SettingsView: View {
                 }
             }
         )
+    }
+
+    private var sortedPerAppModelRules: [PerAppModelRule] {
+        suggestionSettings.perAppModelRules.values.sorted {
+            if $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedSame {
+                return $0.bundleIdentifier < $1.bundleIdentifier
+            }
+
+            return $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
+        }
+    }
+
+    private func modelDisplayName(for filename: String) -> String {
+        runtimeModel.availableModels.first(where: { $0.filename == filename })?.displayName
+            ?? RuntimeModelCatalog.displayName(for: filename)
+    }
+
+    private func isMissingModel(_ filename: String) -> Bool {
+        !runtimeModel.availableModels.contains(where: { $0.filename == filename })
     }
 
     private var automaticGhostTextColor: Color {

@@ -79,6 +79,10 @@ struct SuggestionSettingsSnapshot: Equatable, Sendable {
         guard let id = bundleIdentifier, let rule = perAppModelRules[id] else {
             return nil
         }
-        return rule.modelIdentifier
+        let modelIdentifier = rule.modelIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard rule.engine.supportsLocalModelManagement, !modelIdentifier.isEmpty else {
+            return nil
+        }
+        return modelIdentifier
     }
 }

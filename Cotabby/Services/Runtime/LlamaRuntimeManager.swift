@@ -91,9 +91,10 @@ final class LlamaRuntimeManager: ObservableObject {
     func generate(
         prompt: String,
         cachedPrefixBytes: Int? = nil,
+        localModelFilenameOverride: String? = nil,
         options: LlamaGenerationOptions
     ) async throws -> String {
-        _ = try await preparedRuntime()
+        _ = try await preparedRuntime(modelFilenameOverride: localModelFilenameOverride)
 
         let core = self.core
         do {
@@ -125,7 +126,7 @@ final class LlamaRuntimeManager: ObservableObject {
         maxPredictionTokens: Int,
         temperature: Double
     ) async throws -> String {
-        _ = try await preparedRuntime()
+        _ = try await preparedRuntime(modelFilenameOverride: nil)
 
         let core = self.core
         let options = LlamaGenerationOptions.summary(
@@ -198,8 +199,8 @@ final class LlamaRuntimeManager: ObservableObject {
     }
 
     /// Returns cached runtime metadata when available or performs one full preparation flow otherwise.
-    private func preparedRuntime() async throws -> PreparedLlamaRuntime {
-        let resolvedRuntime = try resolveSelectedRuntime()
+    private func preparedRuntime(modelFilenameOverride: String? = nil) async throws -> PreparedLlamaRuntime {
+        let resolvedRuntime = try resolveSelectedRuntime(modelFilenameOverride: modelFilenameOverride)
         let requestedModelFilename = resolvedRuntime.modelFileURL.lastPathComponent
 
         if let cachedRuntime,
@@ -243,11 +244,11 @@ final class LlamaRuntimeManager: ObservableObject {
     }
 
     /// Resolves either the explicitly selected model or the default preferred model order.
-    private func resolveSelectedRuntime() throws -> ResolvedLlamaRuntime {
+    private func resolveSelectedRuntime(modelFilenameOverride: String?) throws -> ResolvedLlamaRuntime {
         do {
             return try runtimeLocator.resolve(
                 configuration: configuration,
-                selectedModelFilename: selectedModelFilename
+                selectedModelFilename: modelFilenameOverride ?? selectedModelFilename
             )
         } catch {
             let runtimeError = LlamaRuntimeError.unavailable(error.localizedDescription)

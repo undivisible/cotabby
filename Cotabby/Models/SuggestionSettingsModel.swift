@@ -130,11 +130,7 @@ final class SuggestionSettingsModel: ObservableObject {
 
         let resolvedMultiLineEnabled = userDefaults.object(forKey: Self.multiLineEnabledDefaultsKey) as? Bool ?? false
 
-        let resolvedPerAppModelRules: [String: PerAppModelRule]
-        if let data = userDefaults.data(forKey: Self.perAppModelRulesDefaultsKey),
-           let decoded = try? JSONDecoder().decode([String: PerAppModelRule].self, from: data) {
-            resolvedPerAppModelRules = decoded
-        } else { resolvedPerAppModelRules = [:] }
+        let resolvedPerAppModelRules = Self.loadPerAppModelRules(from: userDefaults)
 
         let resolvedAcceptanceKeyCode = CGKeyCode(
             userDefaults.object(forKey: Self.acceptanceKeyCodeDefaultsKey) as? Int
@@ -182,6 +178,7 @@ final class SuggestionSettingsModel: ObservableObject {
         userDefaults.set(resolvedDebounceMilliseconds, forKey: Self.debounceMillisecondsDefaultsKey)
         userDefaults.set(resolvedFocusPollIntervalMilliseconds, forKey: Self.focusPollIntervalMillisecondsDefaultsKey)
         userDefaults.set(resolvedMultiLineEnabled, forKey: Self.multiLineEnabledDefaultsKey)
+        persistPerAppModelRules(resolvedPerAppModelRules)
         userDefaults.set(Int(resolvedAcceptanceKeyCode), forKey: Self.acceptanceKeyCodeDefaultsKey)
         userDefaults.set(resolvedAcceptanceKeyLabel, forKey: Self.acceptanceKeyLabelDefaultsKey)
         userDefaults.set(Int(resolvedFullAcceptanceKeyCode), forKey: Self.fullAcceptanceKeyCodeDefaultsKey)
@@ -220,12 +217,40 @@ final class SuggestionSettingsModel: ObservableObject {
     }
 
     func setPerAppModelRule(_ rule: PerAppModelRule) {
-        perAppModelRules[rule.bundleIdentifier] = rule
-        if let data = try? JSONEncoder().encode(perAppModelRules) { userDefaults.set(data, forKey: Self.perAppModelRulesDefaultsKey) }
+        guard let normalizedBundleIdentifier = Self.normalizedBundleIdentifier(rule.bundleIdentifier),
+              let normalizedModelIdentifier = Self.normalizedModelIdentifier(rule.modelIdentifier)
+        else {
+            removePerAppModelRule(bundleIdentifier: rule.bundleIdentifier)
+            return
+        }
+
+        let normalizedRule = PerAppModelRule(
+            bundleIdentifier: normalizedBundleIdentifier,
+            displayName: Self.normalizedDisplayName(
+                rule.displayName,
+                fallbackBundleIdentifier: normalizedBundleIdentifier
+            ),
+            modelIdentifier: normalizedModelIdentifier,
+            engine: rule.engine
+        )
+
+        guard perAppModelRules[normalizedBundleIdentifier] != normalizedRule else {
+            return
+        }
+
+        perAppModelRules[normalizedBundleIdentifier] = normalizedRule
+        persistPerAppModelRules(perAppModelRules)
     }
+
     func removePerAppModelRule(bundleIdentifier: String) {
-        perAppModelRules.removeValue(forKey: bundleIdentifier)
-        if let data = try? JSONEncoder().encode(perAppModelRules) { userDefaults.set(data, forKey: Self.perAppModelRulesDefaultsKey) }
+        guard let normalizedBundleIdentifier = Self.normalizedBundleIdentifier(bundleIdentifier),
+              perAppModelRules[normalizedBundleIdentifier] != nil
+        else {
+            return
+        }
+
+        perAppModelRules.removeValue(forKey: normalizedBundleIdentifier)
+        persistPerAppModelRules(perAppModelRules)
     }
 
     func selectWordCountPreset(_ preset: SuggestionWordCountPreset) {
@@ -500,6 +525,16 @@ final class SuggestionSettingsModel: ObservableObject {
         return sanitizedDisabledAppRules(decodedRules)
     }
 
+    private static func loadPerAppModelRules(from userDefaults: UserDefaults) -> [String: PerAppModelRule] {
+        guard let data = userDefaults.data(forKey: Self.perAppModelRulesDefaultsKey),
+              let decodedRules = try? JSONDecoder().decode([String: PerAppModelRule].self, from: data)
+        else {
+            return [:]
+        }
+
+        return sanitizedPerAppModelRules(decodedRules)
+    }
+
     private static func sanitizedDisabledAppRules(
         _ rules: [DisabledApplicationRule]
     ) -> [DisabledApplicationRule] {
@@ -535,12 +570,43 @@ final class SuggestionSettingsModel: ObservableObject {
         }
     }
 
+    private static func sanitizedPerAppModelRules(
+        _ rules: [String: PerAppModelRule]
+    ) -> [String: PerAppModelRule] {
+        var sanitized: [String: PerAppModelRule] = [:]
+
+        for rule in rules.values {
+            guard let normalizedBundleIdentifier = normalizedBundleIdentifier(rule.bundleIdentifier),
+                  let normalizedModelIdentifier = normalizedModelIdentifier(rule.modelIdentifier)
+            else {
+                continue
+            }
+
+            sanitized[normalizedBundleIdentifier] = PerAppModelRule(
+                bundleIdentifier: normalizedBundleIdentifier,
+                displayName: normalizedDisplayName(
+                    rule.displayName,
+                    fallbackBundleIdentifier: normalizedBundleIdentifier
+                ),
+                modelIdentifier: normalizedModelIdentifier,
+                engine: rule.engine
+            )
+        }
+
+        return sanitized
+    }
+
     private static func normalizedBundleIdentifier(_ bundleIdentifier: String?) -> String? {
         guard let bundleIdentifier else {
             return nil
         }
 
         let trimmed = bundleIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private static func normalizedModelIdentifier(_ modelIdentifier: String) -> String? {
+        let trimmed = modelIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }
 
@@ -587,6 +653,17 @@ final class SuggestionSettingsModel: ObservableObject {
 
         if let data = try? JSONEncoder().encode(rules) {
             userDefaults.set(data, forKey: Self.disabledAppRulesDefaultsKey)
+        }
+    }
+
+    private func persistPerAppModelRules(_ rules: [String: PerAppModelRule]) {
+        guard !rules.isEmpty else {
+            userDefaults.removeObject(forKey: Self.perAppModelRulesDefaultsKey)
+            return
+        }
+
+        if let data = try? JSONEncoder().encode(rules) {
+            userDefaults.set(data, forKey: Self.perAppModelRulesDefaultsKey)
         }
     }
 }

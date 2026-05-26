@@ -100,7 +100,9 @@ final class RuntimeBootstrapModel: ObservableObject {
             return
         }
 
-        if selectedModelFilename == filename, case .ready = state {
+        if selectedModelFilename == filename,
+           diagnostics.modelFilePath.map(URL.init(fileURLWithPath:))?.lastPathComponent == filename,
+           case .ready = state {
             return
         }
 

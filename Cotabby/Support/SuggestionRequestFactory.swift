@@ -64,6 +64,7 @@ enum SuggestionRequestFactory {
             clipboardContext: boundedClipboardContext,
             visualContextSummary: boundedVisualContextSummary
         )
+        let effectiveEngine = settings.effectiveEngine(for: context.bundleIdentifier)
 
         let request = SuggestionRequest(
             context: context,
@@ -88,12 +89,13 @@ enum SuggestionRequestFactory {
             languageInstruction: languageInstruction,
             clipboardContext: boundedClipboardContext,
             visualContextSummary: boundedVisualContextSummary,
+            localModelFilenameOverride: settings.effectiveModel(for: context.bundleIdentifier),
             isMultiLineEnabled: settings.isMultiLineEnabled
         )
 
         return SuggestionRequestBuildResult(
             request: request,
-            promptPreview: promptPreview(for: request, selectedEngine: settings.selectedEngine)
+            promptPreview: promptPreview(for: request, selectedEngine: effectiveEngine)
         )
     }
 
