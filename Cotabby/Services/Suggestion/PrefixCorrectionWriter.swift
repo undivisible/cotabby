@@ -17,9 +17,17 @@ final class PrefixCorrectionWriter {
     private static let backspaceVirtualKey: CGKeyCode = 51 // kVK_Delete
 
     private let suppressionController: InputSuppressionController
+    private let postBackspaceEvent: () -> Bool
+    private let postUnicodeStringEvent: (String) -> Bool
 
-    init(suppressionController: InputSuppressionController) {
+    init(
+        suppressionController: InputSuppressionController,
+        postBackspaceEvent: (() -> Bool)? = nil,
+        postUnicodeStringEvent: ((String) -> Bool)? = nil
+    ) {
         self.suppressionController = suppressionController
+        self.postBackspaceEvent = postBackspaceEvent ?? Self.postBackspace
+        self.postUnicodeStringEvent = postUnicodeStringEvent ?? Self.postUnicodeString
     }
 
     /// Deletes the last `originalLength` graphemes from the focused field and types
@@ -38,13 +46,15 @@ final class PrefixCorrectionWriter {
         suppressionController.registerSyntheticInsertion(expectedKeyDownCount: expectedKeyDowns)
 
         for _ in 0..<originalLength {
-            guard postBackspace() else {
+            guard postBackspaceEvent() else {
+                suppressionController.cancelSyntheticInsertion()
                 CotabbyLogger.suggestion.error("Prefix-correction write aborted: backspace event creation failed")
                 return false
             }
         }
 
-        guard postUnicodeString(normalized) else {
+        guard postUnicodeStringEvent(normalized) else {
+            suppressionController.cancelSyntheticInsertion()
             CotabbyLogger.suggestion.error("Prefix-correction write aborted: unicode event creation failed")
             return false
         }
@@ -57,7 +67,7 @@ final class PrefixCorrectionWriter {
 
     // MARK: - Event posting
 
-    private func postBackspace() -> Bool {
+    private static func postBackspace() -> Bool {
         guard let keyDown = CGEvent(keyboardEventSource: nil, virtualKey: Self.backspaceVirtualKey, keyDown: true),
               let keyUp = CGEvent(keyboardEventSource: nil, virtualKey: Self.backspaceVirtualKey, keyDown: false)
         else {
@@ -68,7 +78,7 @@ final class PrefixCorrectionWriter {
         return true
     }
 
-    private func postUnicodeString(_ text: String) -> Bool {
+    private static func postUnicodeString(_ text: String) -> Bool {
         guard let keyDown = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: true),
               let keyUp = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: false)
         else {

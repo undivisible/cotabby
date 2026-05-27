@@ -126,22 +126,28 @@ final class PrefixCorrectionCoordinator {
             // Already asked about this exact prefix in this app — nothing to do.
             return
         }
-        lastSubmittedPrefix[bundleKey] = context.precedingText
 
         let originalPrefix = context.precedingText
         let originalLength = originalPrefix.count
+        let originalBundleIdentifier = snapshot.bundleIdentifier
 
         inflightTask = Task { [weak self] in
             guard let self else { return }
             await self.runCorrection(
                 workID: workID,
+                originalBundleIdentifier: originalBundleIdentifier,
                 originalPrefix: originalPrefix,
                 originalLength: originalLength
             )
         }
     }
 
-    private func runCorrection(workID: UInt64, originalPrefix: String, originalLength: Int) async {
+    private func runCorrection(
+        workID: UInt64,
+        originalBundleIdentifier: String?,
+        originalPrefix: String,
+        originalLength: Int
+    ) async {
         let proposal: String?
         do {
             proposal = try await correctionEngine.proposeCorrection(for: originalPrefix)
@@ -155,13 +161,19 @@ final class PrefixCorrectionCoordinator {
         }
 
         guard !Task.isCancelled, workID == latestWorkID else { return }
-        guard let proposal else { return }
+        let bundleKey = originalBundleIdentifier ?? ""
+        guard let proposal else {
+            lastSubmittedPrefix[bundleKey] = originalPrefix
+            return
+        }
 
         // The user may have typed more characters during the LLM round-trip. If the live
         // prefix no longer matches what we submitted, drop the result — it would clobber
         // characters that didn't exist when the model formed its answer.
         focusModel.refreshNow()
-        guard let liveContext = focusModel.snapshot.context,
+        let liveSnapshot = focusModel.snapshot
+        guard liveSnapshot.bundleIdentifier == originalBundleIdentifier,
+              let liveContext = liveSnapshot.context,
               liveContext.precedingText == originalPrefix,
               liveContext.selection.length == 0
         else {
@@ -173,15 +185,18 @@ final class PrefixCorrectionCoordinator {
             proposed: proposal
         ) else {
             CotabbyLogger.suggestion.debug("Prefix-correction filter rejected proposal")
+            lastSubmittedPrefix[bundleKey] = originalPrefix
             return
         }
 
         // Record the accepted output so the re-trigger from our own write doesn't ask
         // the engine to "correct" already-corrected text.
-        let bundleKey = focusModel.snapshot.bundleIdentifier ?? ""
         lastSubmittedPrefix[bundleKey] = accepted
 
-        _ = writer.replacePrefix(originalLength: originalLength, with: accepted)
+        guard writer.replacePrefix(originalLength: originalLength, with: accepted) else {
+            lastSubmittedPrefix.removeValue(forKey: bundleKey)
+            return
+        }
         onCorrectionApplied?(originalPrefix, accepted)
     }
 

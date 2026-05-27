@@ -26,8 +26,7 @@ final class FoundationModelPrefixCorrectionEngine {
     }
 
     var isAvailable: Bool {
-        availabilityService.refresh()
-        return availabilityService.isAvailable
+        availabilityService.isAvailable
     }
 
     func proposeCorrection(for prefix: String) async throws -> String? {

@@ -20,6 +20,11 @@ final class InputSuppressionController {
         CotabbyLogger.app.trace("Suppression armed for \(expectedKeyDownCount) synthetic key event(s)")
     }
 
+    func cancelSyntheticInsertion() {
+        remainingKeyDownSuppressions = 0
+        suppressionExpiry = .distantPast
+    }
+
     /// Consumes one pending suppression token if the current event still falls inside the expiry window.
     /// The expiry protects against stale suppression accidentally swallowing a real later keystroke.
     func consumeIfNeeded() -> Bool {
